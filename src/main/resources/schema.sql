@@ -94,3 +94,15 @@ CREATE TABLE IF NOT EXISTS auditorias (
     KEY idx_auditorias_operacion (operacion),
     CONSTRAINT ck_auditorias_operacion CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE'))
 ) ENGINE = InnoDB;
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    token_hash  CHAR(64)    NOT NULL,
+    usuario_id  BIGINT      NOT NULL,
+    expira_en   DATETIME    NOT NULL,
+    revocado    TINYINT(1)  NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_refresh_tokens_hash (token_hash),
+    KEY idx_refresh_tokens_usuario (usuario_id),
+    CONSTRAINT fk_refresh_tokens_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
