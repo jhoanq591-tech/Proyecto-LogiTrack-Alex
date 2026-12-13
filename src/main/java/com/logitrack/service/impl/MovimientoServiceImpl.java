@@ -2,16 +2,21 @@ package com.logitrack.service.impl;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.logitrack.dto.request.AnularMovimientoRequestDto;
 import com.logitrack.dto.request.DetalleMovimientoRequestDto;
 import com.logitrack.dto.request.MovimientoRequestDto;
 import com.logitrack.dto.response.MovimientoResponseDto;
+import com.logitrack.exception.ConflictException;
 import com.logitrack.exception.CredencialesInvalidasException;
 import com.logitrack.exception.ReglaNegocioException;
 import com.logitrack.exception.ResourceNotFoundException;
@@ -22,10 +27,12 @@ import com.logitrack.model.DetalleMovimiento;
 import com.logitrack.model.InventarioBodega;
 import com.logitrack.model.Movimiento;
 import com.logitrack.model.Producto;
+import com.logitrack.model.TipoMovimiento;
 import com.logitrack.model.Usuario;
 import com.logitrack.repository.BodegaRepository;
 import com.logitrack.repository.InventarioBodegaRepository;
 import com.logitrack.repository.MovimientoRepository;
+import com.logitrack.repository.MovimientoSpecifications;
 import com.logitrack.repository.ProductoRepository;
 import com.logitrack.repository.UsuarioRepository;
 import com.logitrack.security.UsuarioActual;
@@ -55,8 +62,19 @@ public class MovimientoServiceImpl implements MovimientoService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MovimientoResponseDto> listar() {
-        return movimientoRepository.findAllByOrderByFechaDesc().stream().map(movimientoMapper::toResponse).toList();
+    public List<MovimientoResponseDto> listar(TipoMovimiento tipo, Long bodegaId, Long productoId) {
+        List<Specification<Movimiento>> filtros = new ArrayList<>();
+        if (tipo != null) {
+            filtros.add(MovimientoSpecifications.conTipo(tipo));
+        }
+        if (bodegaId != null) {
+            filtros.add(MovimientoSpecifications.conBodega(bodegaId));
+        }
+        if (productoId != null) {
+            filtros.add(MovimientoSpecifications.conProducto(productoId));
+        }
+        return movimientoRepository.findAll(Specification.allOf(filtros), Sort.by(Sort.Direction.DESC, "fecha"))
+                .stream().map(movimientoMapper::toResponse).toList();
     }
 
     @Override
@@ -77,7 +95,7 @@ public class MovimientoServiceImpl implements MovimientoService {
         Bodega origen = dto.bodegaOrigenId() == null ? null : buscarBodega(dto.bodegaOrigenId());
         Bodega destino = dto.bodegaDestinoId() == null ? null : buscarBodegaConBloqueo(dto.bodegaDestinoId());
         if (destino != null) {
-            validarCapacidad(destino, detalles);
+            validarCapacidad(destino, detalles.stream().mapToLong(DetalleMovimientoRequestDto::cantidad).sum());
         }
 
         Movimiento movimiento = new Movimiento();
@@ -90,7 +108,7 @@ public class MovimientoServiceImpl implements MovimientoService {
         for (DetalleMovimientoRequestDto item : detalles) {
             Producto producto = productoRepository.buscarConBloqueo(item.productoId())
                     .orElseThrow(() -> new ResourceNotFoundException("Producto", item.productoId()));
-            aplicar(movimiento, producto, item.cantidad());
+            aplicar(movimiento.getTipo(), origen, destino, producto, item.cantidad());
 
             DetalleMovimiento detalle = new DetalleMovimiento();
             detalle.setProducto(producto);
@@ -98,6 +116,50 @@ public class MovimientoServiceImpl implements MovimientoService {
             movimiento.agregarDetalle(detalle);
         }
         return movimientoMapper.toResponse(movimientoRepository.save(movimiento));
+    }
+
+    @Override
+    @Transactional
+    public MovimientoResponseDto anular(Long id, AnularMovimientoRequestDto dto) {
+        Movimiento movimiento = movimientoRepository.buscarConBloqueo(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Movimiento", id));
+        if (movimiento.isAnulado()) {
+            throw new ConflictException("El movimiento " + id + " ya fue anulado");
+        }
+
+        Inverso inverso = inversoDe(movimiento);
+        Bodega destino = inverso.destino() == null ? null : buscarBodegaConBloqueo(inverso.destino().getId());
+        List<DetalleMovimiento> detalles = movimiento.getDetalles().stream()
+                .sorted(Comparator.comparing(d -> d.getProducto().getId()))
+                .toList();
+        if (destino != null) {
+            validarCapacidad(destino, detalles.stream().mapToLong(DetalleMovimiento::getCantidad).sum());
+        }
+        for (DetalleMovimiento detalle : detalles) {
+            Long productoId = detalle.getProducto().getId();
+            Producto producto = productoRepository.buscarConBloqueo(productoId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Producto", productoId));
+            aplicar(inverso.tipo(), inverso.origen(), destino, producto, detalle.getCantidad());
+        }
+
+        movimiento.setAnulado(true);
+        movimiento.setFechaAnulacion(LocalDateTime.now());
+        movimiento.setAnuladoPor(usuarioActual());
+        movimiento.setMotivoAnulacion(dto.motivo().trim());
+        return movimientoMapper.toResponse(movimientoRepository.save(movimiento));
+    }
+
+    /** Movimiento contrario: una entrada se revierte como salida, y una transferencia vuelve a la bodega de origen. */
+    private Inverso inversoDe(Movimiento movimiento) {
+        return switch (movimiento.getTipo()) {
+            case ENTRADA -> new Inverso(TipoMovimiento.SALIDA, movimiento.getBodegaDestino(), null);
+            case SALIDA -> new Inverso(TipoMovimiento.ENTRADA, null, movimiento.getBodegaOrigen());
+            case TRANSFERENCIA -> new Inverso(TipoMovimiento.TRANSFERENCIA, movimiento.getBodegaDestino(),
+                    movimiento.getBodegaOrigen());
+        };
+    }
+
+    private record Inverso(TipoMovimiento tipo, Bodega origen, Bodega destino) {
     }
 
     private void validarBodegasSegunTipo(MovimientoRequestDto dto) {
@@ -128,32 +190,29 @@ public class MovimientoServiceImpl implements MovimientoService {
         return detalles.stream().sorted(Comparator.comparing(DetalleMovimientoRequestDto::productoId)).toList();
     }
 
-    private void validarCapacidad(Bodega destino, List<DetalleMovimientoRequestDto> detalles) {
-        long entrante = detalles.stream().mapToLong(DetalleMovimientoRequestDto::cantidad).sum();
+    private void validarCapacidad(Bodega destino, long entrante) {
         long ocupado = inventarioRepository.totalEnBodega(destino.getId());
         long libre = destino.getCapacidad() - ocupado;
         exigir(entrante <= libre, "La bodega '" + destino.getNombre() + "' no tiene capacidad: espacio libre "
                 + Math.max(libre, 0) + ", se intentan ingresar " + entrante);
     }
 
-    private void aplicar(Movimiento movimiento, Producto producto, int cantidad) {
-        switch (movimiento.getTipo()) {
+    private void aplicar(TipoMovimiento tipo, Bodega origen, Bodega destino, Producto producto, int cantidad) {
+        switch (tipo) {
             case ENTRADA -> {
-                sumar(inventario(movimiento.getBodegaDestino(), producto), cantidad);
+                sumar(inventario(destino, producto), cantidad);
                 producto.setStock(producto.getStock() + cantidad);
             }
             case SALIDA -> {
-                restar(inventario(movimiento.getBodegaOrigen(), producto), cantidad);
-                restarStockTotal(producto, movimiento.getBodegaOrigen(), cantidad);
+                restar(inventario(origen, producto), cantidad);
+                restarStockTotal(producto, origen, cantidad);
             }
-            case TRANSFERENCIA -> transferir(movimiento, producto, cantidad);
+            case TRANSFERENCIA -> transferir(origen, destino, producto, cantidad);
         }
     }
 
     /** Bloquea las filas de inventario siempre en orden de id de bodega para evitar interbloqueos. */
-    private void transferir(Movimiento movimiento, Producto producto, int cantidad) {
-        Bodega origen = movimiento.getBodegaOrigen();
-        Bodega destino = movimiento.getBodegaDestino();
+    private void transferir(Bodega origen, Bodega destino, Producto producto, int cantidad) {
         InventarioBodega enOrigen;
         InventarioBodega enDestino;
         if (destino.getId() < origen.getId()) {

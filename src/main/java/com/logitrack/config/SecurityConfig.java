@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(RUTAS_DOCUMENTACION).permitAll()
                         .requestMatchers(HttpMethod.GET, RUTAS_CATALOGO).hasAnyRole("ADMIN", "EMPLEADO")
                         .requestMatchers(RUTAS_CATALOGO).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/movimientos/*/anular").hasRole("ADMIN")
                         .requestMatchers("/auditorias/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
