@@ -1,1 +1,44 @@
-# Proyecto-LogiTrack-Alex
+# LogiTrack
+
+Backend en Spring Boot para la gestión y auditoría de bodegas de LogiTrack S.A.:
+bodegas, categorías, productos, movimientos de inventario, auditoría automática y
+reportes, protegido con JWT.
+
+## Requisitos
+
+- Java 21
+- Maven 3.9+
+- MySQL 8+
+
+## Configuración
+
+Las credenciales se leen de variables de entorno (no se guardan en el repositorio):
+
+| Variable | Descripción | Por defecto |
+|---|---|---|
+| `DB_URL` | URL JDBC de MySQL | `jdbc:mysql://localhost:3306/logitrack?...` |
+| `DB_USER` | Usuario de MySQL | `root` |
+| `DB_PASSWORD` | Contraseña de MySQL | vacía |
+| `JWT_SECRET` | Secreto para firmar tokens (mínimo 32 caracteres) | **obligatoria** |
+| `JWT_EXPIRATION_MS` | Vigencia del token en milisegundos | `3600000` |
+
+En IntelliJ: Run > Edit Configurations > Environment variables.
+
+## Ejecutar
+
+```bash
+mvn spring-boot:run
+```
+
+Swagger UI: http://localhost:8080/swagger-ui.html
+
+## Estructura
+
+```
+src/main/java/com/logitrack/
+├─ config/  security/  controller/  audit/  exception/
+├─ dto/request  dto/response  mapper/  model/  repository/
+└─ service  service/impl
+```
+
+La colección de Postman y el manual de usuario estarán en `docs/`.
