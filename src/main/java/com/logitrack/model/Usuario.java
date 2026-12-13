@@ -1,5 +1,10 @@
 package com.logitrack.model;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import com.logitrack.audit.EntidadAuditable;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,7 +16,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "usuarios")
-public class Usuario {
+public class Usuario extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,5 +76,15 @@ public class Usuario {
 
     public void setRol(Rol rol) {
         this.rol = rol;
+    }
+
+    @Override
+    public Map<String, Object> snapshotAuditoria() {
+        Map<String, Object> estado = new LinkedHashMap<>();
+        estado.put("id", id);
+        estado.put("nombre", nombre);
+        estado.put("email", email);
+        estado.put("rol", rol);
+        return estado;
     }
 }

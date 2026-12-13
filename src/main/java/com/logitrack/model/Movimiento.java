@@ -2,7 +2,11 @@ package com.logitrack.model;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
+import com.logitrack.audit.EntidadAuditable;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -20,7 +24,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "movimientos")
-public class Movimiento {
+public class Movimiento extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -157,5 +161,21 @@ public class Movimiento {
 
     public void setMotivoAnulacion(String motivoAnulacion) {
         this.motivoAnulacion = motivoAnulacion;
+    }
+
+    @Override
+    public Map<String, Object> snapshotAuditoria() {
+        Map<String, Object> estado = new LinkedHashMap<>();
+        estado.put("id", id);
+        estado.put("fecha", fecha);
+        estado.put("tipo", tipo);
+        estado.put("usuarioId", usuario.getId());
+        estado.put("bodegaOrigenId", bodegaOrigen == null ? null : bodegaOrigen.getId());
+        estado.put("bodegaDestinoId", bodegaDestino == null ? null : bodegaDestino.getId());
+        estado.put("anulado", anulado);
+        estado.put("fechaAnulacion", fechaAnulacion);
+        estado.put("anuladoPorId", anuladoPor == null ? null : anuladoPor.getId());
+        estado.put("motivoAnulacion", motivoAnulacion);
+        return estado;
     }
 }
