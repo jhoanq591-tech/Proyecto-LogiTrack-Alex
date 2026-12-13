@@ -49,7 +49,8 @@ class AuditoriaListenerTest {
         listener.alInsertar(bodega);
 
         ArgumentCaptor<Map<String, Object>> nuevo = mapaCaptor();
-        verify(auditoriaService).registrar(eq(TipoOperacion.INSERT), eq("Bodega"), eq(1L), isNull(), nuevo.capture());
+        verify(auditoriaService).registrar(eq(TipoOperacion.INSERT), eq("Bodega"), eq(1L), isNull(), nuevo.capture(),
+                isNull());
         assertEquals("Central", nuevo.getValue().get("nombre"));
     }
 
@@ -64,7 +65,7 @@ class AuditoriaListenerTest {
         ArgumentCaptor<Map<String, Object>> anterior = mapaCaptor();
         ArgumentCaptor<Map<String, Object>> nuevo = mapaCaptor();
         verify(auditoriaService).registrar(eq(TipoOperacion.UPDATE), eq("Bodega"), eq(1L),
-                anterior.capture(), nuevo.capture());
+                anterior.capture(), nuevo.capture(), isNull());
         assertEquals("Central", anterior.getValue().get("nombre"));
         assertEquals(100, anterior.getValue().get("capacidad"));
         assertEquals("Central Bogotá", nuevo.getValue().get("nombre"));
@@ -77,7 +78,7 @@ class AuditoriaListenerTest {
 
         listener.alActualizar(bodega);
 
-        verify(auditoriaService, never()).registrar(any(), any(), any(), any(), any());
+        verify(auditoriaService, never()).registrar(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -91,7 +92,7 @@ class AuditoriaListenerTest {
 
         ArgumentCaptor<Map<String, Object>> anterior = mapaCaptor();
         verify(auditoriaService).registrar(eq(TipoOperacion.UPDATE), eq("Bodega"), eq(1L), anterior.capture(),
-                org.mockito.ArgumentMatchers.argThat(m -> "Dos".equals(m.get("nombre"))));
+                org.mockito.ArgumentMatchers.argThat(m -> "Dos".equals(m.get("nombre"))), isNull());
         assertEquals("Uno", anterior.getValue().get("nombre"));
     }
 
@@ -103,7 +104,7 @@ class AuditoriaListenerTest {
 
         ArgumentCaptor<Map<String, Object>> anterior = mapaCaptor();
         verify(auditoriaService).registrar(eq(TipoOperacion.DELETE), eq("Bodega"), eq(1L), anterior.capture(),
-                isNull());
+                isNull(), isNull());
         assertEquals("Central", anterior.getValue().get("nombre"));
     }
 
@@ -122,10 +123,23 @@ class AuditoriaListenerTest {
     }
 
     @Test
+    void usuarioNuevoSeRegistraConSuPropioCorreoCuandoNoHaySesion() {
+        Usuario usuario = new Usuario();
+        usuario.setId(5L);
+        usuario.setEmail("ana@logitrack.com");
+        usuario.setRol(Rol.EMPLEADO);
+
+        listener.alInsertar(usuario);
+
+        verify(auditoriaService).registrar(eq(TipoOperacion.INSERT), eq("Usuario"), eq(5L), isNull(), any(),
+                eq("ana@logitrack.com"));
+    }
+
+    @Test
     void ignoraObjetosQueNoSonAuditables() {
         listener.alInsertar("no soy una entidad auditable");
 
-        verify(auditoriaService, never()).registrar(any(), any(), any(), any(), any());
+        verify(auditoriaService, never()).registrar(any(), any(), any(), any(), any(), any());
         assertNull(bodega.getEstadoAuditado());
     }
 

@@ -2,15 +2,19 @@ package com.logitrack.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +32,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.logitrack.exception.ReglaNegocioException;
+import com.logitrack.exception.ResourceNotFoundException;
 import com.logitrack.mapper.AuditoriaMapper;
 import com.logitrack.model.Auditoria;
 import com.logitrack.model.TipoOperacion;
@@ -63,7 +69,7 @@ class AuditoriaServiceTest {
 
     @Test
     void sinTransaccionGuardaDeInmediatoConElUsuarioYElJson() {
-        servicio.registrar(TipoOperacion.INSERT, "Bodega", 3L, null, estado("Central", 100));
+        servicio.registrar(TipoOperacion.INSERT, "Bodega", 3L, null, estado("Central", 100), null);
 
         ArgumentCaptor<Auditoria> guardada = ArgumentCaptor.forClass(Auditoria.class);
         verify(repositorio).save(guardada.capture());
@@ -80,7 +86,7 @@ class AuditoriaServiceTest {
     void sinUsuarioAutenticadoRegistraComoAnonimo() {
         SecurityContextHolder.clearContext();
 
-        servicio.registrar(TipoOperacion.INSERT, "Usuario", 9L, null, estado("Ana", 1));
+        servicio.registrar(TipoOperacion.INSERT, "Usuario", 9L, null, estado("Ana", 1), null);
 
         ArgumentCaptor<Auditoria> guardada = ArgumentCaptor.forClass(Auditoria.class);
         verify(repositorio).save(guardada.capture());
@@ -88,11 +94,44 @@ class AuditoriaServiceTest {
     }
 
     @Test
+    void sinSesionUsaElUsuarioIndicadoPorLaEntidad() {
+        SecurityContextHolder.clearContext();
+
+        servicio.registrar(TipoOperacion.INSERT, "Usuario", 9L, null, estado("Ana", 1), "ana@logitrack.com");
+
+        ArgumentCaptor<Auditoria> guardada = ArgumentCaptor.forClass(Auditoria.class);
+        verify(repositorio).save(guardada.capture());
+        assertEquals("ana@logitrack.com", guardada.getValue().getUsuario());
+    }
+
+    @Test
+    void conSesionIgnoraElUsuarioAlternativo() {
+        servicio.registrar(TipoOperacion.INSERT, "Usuario", 9L, null, estado("Ana", 1), "ana@logitrack.com");
+
+        ArgumentCaptor<Auditoria> guardada = ArgumentCaptor.forClass(Auditoria.class);
+        verify(repositorio).save(guardada.capture());
+        assertEquals("admin@logitrack.com", guardada.getValue().getUsuario());
+    }
+
+    @Test
+    void obtenerUnaAuditoriaInexistenteDevuelve404() {
+        when(repositorio.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> servicio.obtener(99L));
+    }
+
+    @Test
+    void rangoDeFechasInvertidoSeRechaza() {
+        assertThrows(ReglaNegocioException.class, () -> servicio.listar(null, null, null,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), 0, 50));
+    }
+
+    @Test
     void conservaLosCamposNulosEnElJson() {
         Map<String, Object> conNulo = estado("Central", 100);
         conNulo.put("descripcion", null);
 
-        servicio.registrar(TipoOperacion.UPDATE, "Categoria", 1L, estado("Central", 100), conNulo);
+        servicio.registrar(TipoOperacion.UPDATE, "Categoria", 1L, estado("Central", 100), conNulo, null);
 
         ArgumentCaptor<Auditoria> guardada = ArgumentCaptor.forClass(Auditoria.class);
         verify(repositorio).save(guardada.capture());
@@ -103,8 +142,8 @@ class AuditoriaServiceTest {
     void dentroDeUnaTransaccionGuardaRecienEnBeforeCommit() {
         TransactionSynchronizationManager.initSynchronization();
 
-        servicio.registrar(TipoOperacion.UPDATE, "Bodega", 3L, estado("Central", 100), estado("Norte", 100));
-        servicio.registrar(TipoOperacion.DELETE, "Bodega", 4L, estado("Sur", 50), null);
+        servicio.registrar(TipoOperacion.UPDATE, "Bodega", 3L, estado("Central", 100), estado("Norte", 100), null);
+        servicio.registrar(TipoOperacion.DELETE, "Bodega", 4L, estado("Sur", 50), null, null);
 
         verify(repositorio, never()).save(any());
         verify(repositorio, never()).saveAll(any());
@@ -126,7 +165,7 @@ class AuditoriaServiceTest {
     @Test
     void siLaTransaccionSeRevierteNoSeGuardaNada() {
         TransactionSynchronizationManager.initSynchronization();
-        servicio.registrar(TipoOperacion.INSERT, "Bodega", 3L, null, estado("Central", 100));
+        servicio.registrar(TipoOperacion.INSERT, "Bodega", 3L, null, estado("Central", 100), null);
 
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
