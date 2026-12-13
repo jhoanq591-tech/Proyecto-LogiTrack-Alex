@@ -1,0 +1,23 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+### IntelliJ ###
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+### Otros editores ###
+.vscode/
+.classpath
+.project
+.settings/
+*.swp
+.DS_Store
+
+### Secretos y entorno local ###
+.env
+.env.*
+application-local.properties
+*.log
