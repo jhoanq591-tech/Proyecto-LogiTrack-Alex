@@ -33,6 +33,8 @@ mvn spring-boot:run
 
 Swagger UI: http://localhost:8080/swagger-ui.html
 
+Manual de usuario: [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md). Colección de Postman: `docs/postman/`.
+
 ## Estructura
 
 ```
