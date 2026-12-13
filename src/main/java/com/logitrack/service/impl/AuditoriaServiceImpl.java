@@ -1,5 +1,6 @@
 package com.logitrack.service.impl;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.logitrack.dto.response.AuditoriaResponseDto;
+import com.logitrack.exception.ReglaNegocioException;
+import com.logitrack.exception.ResourceNotFoundException;
 import com.logitrack.mapper.AuditoriaMapper;
 import com.logitrack.model.Auditoria;
 import com.logitrack.model.TipoOperacion;
@@ -46,11 +49,13 @@ public class AuditoriaServiceImpl implements AuditoriaService {
 
     @Override
     public void registrar(TipoOperacion operacion, String entidad, Long entidadId,
-                          Map<String, Object> anterior, Map<String, Object> nuevo) {
+                          Map<String, Object> anterior, Map<String, Object> nuevo,
+                          String usuarioSiAnonimo) {
         Auditoria auditoria = new Auditoria();
         auditoria.setOperacion(operacion);
         auditoria.setFecha(LocalDateTime.now());
-        auditoria.setUsuario(UsuarioActual.email().orElse(USUARIO_ANONIMO));
+        auditoria.setUsuario(UsuarioActual.email()
+                .orElse(usuarioSiAnonimo != null ? usuarioSiAnonimo : USUARIO_ANONIMO));
         auditoria.setEntidad(entidad);
         auditoria.setEntidadId(entidadId);
         auditoria.setValoresAnteriores(aJson(anterior));
@@ -65,8 +70,19 @@ public class AuditoriaServiceImpl implements AuditoriaService {
 
     @Override
     @Transactional(readOnly = true)
+    public AuditoriaResponseDto obtener(Long id) {
+        return auditoriaRepository.findById(id)
+                .map(auditoriaMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Auditoría", id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AuditoriaResponseDto> listar(String usuario, TipoOperacion operacion, String entidad,
-                                             int pagina, int tamano) {
+                                             LocalDate desde, LocalDate hasta, int pagina, int tamano) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new ReglaNegocioException("La fecha 'desde' no puede ser posterior a 'hasta'");
+        }
         List<Specification<Auditoria>> filtros = new ArrayList<>();
         if (usuario != null && !usuario.isBlank()) {
             filtros.add(AuditoriaSpecifications.conUsuario(usuario));
@@ -76,6 +92,12 @@ public class AuditoriaServiceImpl implements AuditoriaService {
         }
         if (entidad != null && !entidad.isBlank()) {
             filtros.add(AuditoriaSpecifications.conEntidad(entidad));
+        }
+        if (desde != null) {
+            filtros.add(AuditoriaSpecifications.desde(desde.atStartOfDay()));
+        }
+        if (hasta != null) {
+            filtros.add(AuditoriaSpecifications.antesDe(hasta.plusDays(1).atStartOfDay()));
         }
         PageRequest pagina2 = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), TAMANO_MAXIMO),
                 Sort.by(Sort.Direction.DESC, "fecha").and(Sort.by(Sort.Direction.DESC, "id")));
