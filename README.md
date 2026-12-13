@@ -20,7 +20,8 @@ Las credenciales se leen de variables de entorno (no se guardan en el repositori
 | `DB_USER` | Usuario de MySQL | `root` |
 | `DB_PASSWORD` | Contraseña de MySQL | vacía |
 | `JWT_SECRET` | Secreto para firmar tokens (mínimo 32 caracteres) | **obligatoria** |
-| `JWT_EXPIRATION_MS` | Vigencia del token en milisegundos | `3600000` |
+| `JWT_EXPIRATION_MS` | Vigencia del token de acceso en milisegundos | `900000` (15 min) |
+| `JWT_REFRESH_EXPIRATION_MS` | Vigencia del refresh token en milisegundos | `604800000` (7 días) |
 
 En IntelliJ: Run > Edit Configurations > Environment variables.
 

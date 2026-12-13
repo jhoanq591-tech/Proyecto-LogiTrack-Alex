@@ -10,15 +10,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.logitrack.dto.request.LoginRequestDto;
+import com.logitrack.dto.request.RefreshTokenRequestDto;
 import com.logitrack.dto.request.RegisterRequestDto;
 import com.logitrack.dto.response.AuthResponseDto;
 import com.logitrack.exception.ConflictException;
 import com.logitrack.exception.CredencialesInvalidasException;
-import com.logitrack.model.Rol;
+import com.logitrack.exception.TokenInvalidoException;
 import com.logitrack.model.Usuario;
 import com.logitrack.repository.UsuarioRepository;
 import com.logitrack.security.JwtService;
 import com.logitrack.service.AuthService;
+import com.logitrack.service.RefreshTokenService;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -30,19 +32,21 @@ public class AuthServiceImpl implements AuthService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthServiceImpl(AuthenticationManager authenticationManager, UserDetailsService userDetailsService,
                            UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
-                           JwtService jwtService) {
+                           JwtService jwtService, RefreshTokenService refreshTokenService) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponseDto login(LoginRequestDto dto) {
         String email = normalizar(dto.email());
         try {
@@ -65,14 +69,23 @@ public class AuthServiceImpl implements AuthService {
         usuario.setNombre(dto.nombre().trim());
         usuario.setEmail(email);
         usuario.setPassword(passwordEncoder.encode(dto.password()));
-        usuario.setRol(Rol.EMPLEADO);
+        usuario.setRol(dto.rol());
         return construirRespuesta(usuarioRepository.save(usuario));
+    }
+
+    /** Sin rollback ante TokenInvalidoException para que persista la revocación por reutilización. */
+    @Override
+    @Transactional(noRollbackFor = TokenInvalidoException.class)
+    public AuthResponseDto refresh(RefreshTokenRequestDto dto) {
+        Usuario usuario = refreshTokenService.consumir(dto.refreshToken());
+        return construirRespuesta(usuario);
     }
 
     private AuthResponseDto construirRespuesta(Usuario usuario) {
         UserDetails detalles = userDetailsService.loadUserByUsername(usuario.getEmail());
-        return new AuthResponseDto(jwtService.generarToken(detalles), TIPO_TOKEN, usuario.getNombre(),
-                usuario.getEmail(), usuario.getRol(), jwtService.getExpirationMs());
+        return new AuthResponseDto(jwtService.generarToken(detalles), refreshTokenService.emitir(usuario),
+                TIPO_TOKEN, usuario.getNombre(), usuario.getEmail(), usuario.getRol(),
+                jwtService.getExpirationMs());
     }
 
     private String normalizar(String email) {

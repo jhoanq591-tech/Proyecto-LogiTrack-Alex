@@ -21,7 +21,7 @@ import com.logitrack.security.SecurityErrorHandler;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    private static final String[] RUTAS_PUBLICAS = {"/auth/login", "/auth/register"};
+    private static final String[] RUTAS_PUBLICAS = {"/auth/login", "/auth/register", "/auth/refresh"};
     private static final String[] RUTAS_DOCUMENTACION = {"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"};
     private static final String[] RUTAS_CATALOGO = {"/bodegas/**", "/categorias/**", "/productos/**"};
 

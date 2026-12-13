@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.logitrack.dto.request.LoginRequestDto;
+import com.logitrack.dto.request.RefreshTokenRequestDto;
 import com.logitrack.dto.request.RegisterRequestDto;
 import com.logitrack.dto.response.AuthResponseDto;
 import com.logitrack.service.AuthService;
@@ -33,5 +34,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponseDto register(@Valid @RequestBody RegisterRequestDto dto) {
         return authService.register(dto);
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponseDto refresh(@Valid @RequestBody RefreshTokenRequestDto dto) {
+        return authService.refresh(dto);
     }
 }
