@@ -25,6 +25,8 @@ Las credenciales se leen de variables de entorno (no se guardan en el repositori
 
 En IntelliJ: Run > Edit Configurations > Environment variables.
 
+Alternativa más simple para desarrollo local: crear un archivo `.env` en la raíz del proyecto (ya está en `.gitignore`) con una línea por variable, por ejemplo `JWT_SECRET=...`. Una variable de entorno real tiene prioridad sobre el `.env`.
+
 ## Ejecutar
 
 ```bash
