@@ -19,6 +19,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     @EntityGraph(attributePaths = "categoria")
     List<Producto> findAll();
 
+    @EntityGraph(attributePaths = "categoria")
     List<Producto> findByStockLessThan(Integer stock);
 
     boolean existsByCategoriaId(Long categoriaId);

@@ -33,5 +33,11 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long>, J
     @Query("select m from Movimiento m where m.id = :id")
     Optional<Movimiento> buscarConBloqueo(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = {"usuario", "anuladoPor", "bodegaOrigen", "bodegaDestino", "detalles",
+            "detalles.producto"})
     List<Movimiento> findByFechaBetweenOrderByFechaDesc(LocalDateTime desde, LocalDateTime hasta);
+
+    @EntityGraph(attributePaths = {"usuario", "anuladoPor", "bodegaOrigen", "bodegaDestino", "detalles",
+            "detalles.producto"})
+    List<Movimiento> findTop5ByOrderByFechaDescIdDesc();
 }
