@@ -1,6 +1,7 @@
 package com.logitrack.service.impl;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.logitrack.dto.response.DashboardResponseDto;
 import com.logitrack.dto.response.MovimientoResponseDto;
 import com.logitrack.dto.response.ProductoResponseDto;
 import com.logitrack.dto.response.ResumenResponseDto;
@@ -74,5 +76,18 @@ public class ReporteServiceImpl implements ReporteService {
     public ResumenResponseDto resumen() {
         return new ResumenResponseDto(bodegaRepository.stockPorBodega(),
                 detalleRepository.productosMasMovidos(PageRequest.of(0, TOP_PRODUCTOS_MOVIDOS)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DashboardResponseDto dashboard() {
+        ResumenResponseDto resumen = resumen();
+        List<MovimientoResponseDto> ultimosMovimientos = movimientoRepository.findTop5ByOrderByFechaDescIdDesc()
+                .stream()
+                .map(movimientoMapper::toResponse)
+                .toList();
+        return new DashboardResponseDto(LocalDateTime.now(), bodegaRepository.count(), productoRepository.count(),
+                movimientoRepository.count(), resumen.stockPorBodega(), resumen.productosMasMovidos(),
+                productosStockBajo(), ultimosMovimientos);
     }
 }

@@ -4,11 +4,14 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.logitrack.dto.response.DashboardResponseDto;
 import com.logitrack.dto.response.MovimientoResponseDto;
 import com.logitrack.dto.response.ProductoResponseDto;
 import com.logitrack.dto.response.ResumenResponseDto;
@@ -40,5 +43,11 @@ public class ReporteController {
     @GetMapping("/resumen")
     public ResumenResponseDto resumen() {
         return reporteService.resumen();
+    }
+
+    /** Sin caché: cada llamada (el botón de actualizar del cliente) devuelve datos recién calculados. */
+    @GetMapping("/dashboard")
+    public ResponseEntity<DashboardResponseDto> dashboard() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reporteService.dashboard());
     }
 }
