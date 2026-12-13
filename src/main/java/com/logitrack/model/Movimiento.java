@@ -47,6 +47,19 @@ public class Movimiento {
     @JoinColumn(name = "bodega_destino_id")
     private Bodega bodegaDestino;
 
+    @Column(nullable = false)
+    private boolean anulado;
+
+    @Column(name = "fecha_anulacion")
+    private LocalDateTime fechaAnulacion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "anulado_por_id")
+    private Usuario anuladoPor;
+
+    @Column(name = "motivo_anulacion", length = 255)
+    private String motivoAnulacion;
+
     @OneToMany(mappedBy = "movimiento", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetalleMovimiento> detalles = new ArrayList<>();
 
@@ -112,5 +125,37 @@ public class Movimiento {
 
     public void setDetalles(List<DetalleMovimiento> detalles) {
         this.detalles = detalles;
+    }
+
+    public boolean isAnulado() {
+        return anulado;
+    }
+
+    public void setAnulado(boolean anulado) {
+        this.anulado = anulado;
+    }
+
+    public LocalDateTime getFechaAnulacion() {
+        return fechaAnulacion;
+    }
+
+    public void setFechaAnulacion(LocalDateTime fechaAnulacion) {
+        this.fechaAnulacion = fechaAnulacion;
+    }
+
+    public Usuario getAnuladoPor() {
+        return anuladoPor;
+    }
+
+    public void setAnuladoPor(Usuario anuladoPor) {
+        this.anuladoPor = anuladoPor;
+    }
+
+    public String getMotivoAnulacion() {
+        return motivoAnulacion;
+    }
+
+    public void setMotivoAnulacion(String motivoAnulacion) {
+        this.motivoAnulacion = motivoAnulacion;
     }
 }

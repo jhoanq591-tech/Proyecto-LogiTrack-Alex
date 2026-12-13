@@ -61,11 +61,16 @@ CREATE TABLE IF NOT EXISTS movimientos (
     usuario_id         BIGINT      NOT NULL,
     bodega_origen_id   BIGINT      NULL,
     bodega_destino_id  BIGINT      NULL,
+    anulado            TINYINT(1)  NOT NULL DEFAULT 0,
+    fecha_anulacion    DATETIME    NULL,
+    anulado_por_id     BIGINT      NULL,
+    motivo_anulacion   VARCHAR(255) NULL,
     PRIMARY KEY (id),
     KEY idx_movimientos_fecha (fecha),
     CONSTRAINT fk_movimientos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id),
     CONSTRAINT fk_movimientos_origen FOREIGN KEY (bodega_origen_id) REFERENCES bodegas (id),
     CONSTRAINT fk_movimientos_destino FOREIGN KEY (bodega_destino_id) REFERENCES bodegas (id),
+    CONSTRAINT fk_movimientos_anulado_por FOREIGN KEY (anulado_por_id) REFERENCES usuarios (id),
     CONSTRAINT ck_movimientos_tipo CHECK (tipo IN ('ENTRADA', 'SALIDA', 'TRANSFERENCIA'))
 ) ENGINE = InnoDB;
 

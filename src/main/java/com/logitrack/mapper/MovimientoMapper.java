@@ -23,7 +23,9 @@ public class MovimientoMapper {
                 movimiento.getUsuario().getEmail(),
                 origen == null ? null : origen.getId(), origen == null ? null : origen.getNombre(),
                 destino == null ? null : destino.getId(), destino == null ? null : destino.getNombre(),
-                detalles);
+                detalles, movimiento.isAnulado(), movimiento.getFechaAnulacion(),
+                movimiento.getAnuladoPor() == null ? null : movimiento.getAnuladoPor().getEmail(),
+                movimiento.getMotivoAnulacion());
     }
 
     private DetalleMovimientoResponseDto toDetalleResponse(DetalleMovimiento detalle) {
