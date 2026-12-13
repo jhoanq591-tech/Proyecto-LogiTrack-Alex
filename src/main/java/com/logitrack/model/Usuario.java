@@ -87,4 +87,9 @@ public class Usuario extends EntidadAuditable {
         estado.put("rol", rol);
         return estado;
     }
+
+    @Override
+    public String usuarioSiAnonimo() {
+        return email;
+    }
 }

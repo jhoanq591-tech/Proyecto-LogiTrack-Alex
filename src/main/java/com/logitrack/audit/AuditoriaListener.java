@@ -37,7 +37,8 @@ public class AuditoriaListener {
     public void alInsertar(Object entidad) {
         if (entidad instanceof EntidadAuditable auditable) {
             Map<String, Object> nuevo = auditable.snapshotAuditoria();
-            auditoriaService.registrar(TipoOperacion.INSERT, auditable.nombreEntidad(), auditable.getId(), null, nuevo);
+            auditoriaService.registrar(TipoOperacion.INSERT, auditable.nombreEntidad(), auditable.getId(), null, nuevo,
+                    auditable.usuarioSiAnonimo());
             auditable.setEstadoAuditado(nuevo);
         }
     }
@@ -49,7 +50,7 @@ public class AuditoriaListener {
             Map<String, Object> nuevo = auditable.snapshotAuditoria();
             if (!nuevo.equals(anterior)) {
                 auditoriaService.registrar(TipoOperacion.UPDATE, auditable.nombreEntidad(), auditable.getId(),
-                        anterior, nuevo);
+                        anterior, nuevo, auditable.usuarioSiAnonimo());
             }
             auditable.setEstadoAuditado(nuevo);
         }
@@ -62,7 +63,7 @@ public class AuditoriaListener {
                     ? auditable.getEstadoAuditado()
                     : auditable.snapshotAuditoria();
             auditoriaService.registrar(TipoOperacion.DELETE, auditable.nombreEntidad(), auditable.getId(),
-                    anterior, null);
+                    anterior, null, auditable.usuarioSiAnonimo());
         }
     }
 }

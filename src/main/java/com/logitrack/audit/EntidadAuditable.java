@@ -34,6 +34,11 @@ public abstract class EntidadAuditable {
         this.estadoAuditado = estadoAuditado;
     }
 
+    /** Usuario a registrar cuando no hay sesión (por ejemplo, un usuario que se registra a sí mismo). */
+    public String usuarioSiAnonimo() {
+        return null;
+    }
+
     public String nombreEntidad() {
         return getClass().getSimpleName();
     }
