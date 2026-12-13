@@ -1,5 +1,10 @@
 package com.logitrack.model;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import com.logitrack.audit.EntidadAuditable;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,7 +20,7 @@ import jakarta.persistence.UniqueConstraint;
 @Entity
 @Table(name = "inventario_bodega",
         uniqueConstraints = @UniqueConstraint(columnNames = {"bodega_id", "producto_id"}))
-public class InventarioBodega {
+public class InventarioBodega extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,5 +70,15 @@ public class InventarioBodega {
 
     public void setCantidad(Integer cantidad) {
         this.cantidad = cantidad;
+    }
+
+    @Override
+    public Map<String, Object> snapshotAuditoria() {
+        Map<String, Object> estado = new LinkedHashMap<>();
+        estado.put("id", id);
+        estado.put("bodegaId", bodega.getId());
+        estado.put("productoId", producto.getId());
+        estado.put("cantidad", cantidad);
+        return estado;
     }
 }
