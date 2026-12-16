@@ -26,7 +26,7 @@ Comprobar que Java y Maven usan la versión 21:
 java -version && mvn -v
 ```
 
-En Windows o Linux: instalar JDK 21, Maven 3.9+ y MySQL 8+ con su gestor de paquetes habitual.
+En Windows, seguir el [paso a paso para Windows](#paso-a-paso-windows). En Linux: instalar JDK 21, Maven 3.9+ y MySQL 8+ con su gestor de paquetes habitual.
 
 ### 2. Clonar el repositorio
 
@@ -81,6 +81,100 @@ Debe aparecer `Started LogiTrackApplication`. La API queda en http://localhost:8
 | Error de conexión a MySQL | MySQL apagado (`brew services start mysql`) o `DB_PASSWORD` incorrecta |
 | `Unknown column` al arrancar | La base se creó con un esquema anterior: `mysql -u root -e "DROP DATABASE logitrack;"` y reiniciar |
 | Maven usa Java 27 u otra versión | Falta `JAVA_HOME` apuntando a Java 21 (paso 1) |
+
+## Paso a paso (Windows)
+
+Usar **PowerShell** (no el símbolo del sistema).
+
+### 1. Instalar las herramientas
+
+**Java 21 (JDK):**
+
+```powershell
+winget install -e --id Microsoft.OpenJDK.21
+```
+
+**Maven 3.9 o superior:** descargar el «Binary zip archive» desde https://maven.apache.org/download.cgi, descomprimirlo (por ejemplo en `C:\Tools\apache-maven-3.9.x`) y añadir su carpeta `bin` a la variable `Path` (Inicio > «Editar las variables de entorno de esta cuenta» > `Path` > Nuevo). Con IntelliJ IDEA se puede usar el Maven que trae el propio programa y omitir este paso.
+
+**MySQL 8 o superior:** instalar «MySQL Installer» desde https://dev.mysql.com/downloads/installer/ y elegir *MySQL Server*. Durante la instalación pide una contraseña para `root`: hay que recordarla (paso 3).
+
+**Git:** si no está instalado, descargarlo desde https://git-scm.com/download/win.
+
+Cerrar y volver a abrir PowerShell, y comprobar que Java y Maven usan la versión 21:
+
+```powershell
+java -version
+mvn -v
+```
+
+Si `mvn -v` muestra otra versión de Java o pide `JAVA_HOME`, buscar la carpeta del JDK y definir la variable (sustituir el nombre por el que aparezca) y reabrir PowerShell:
+
+```powershell
+Get-ChildItem "C:\Program Files\Microsoft" -Filter "jdk-21*"
+[Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Microsoft\jdk-21.x.x-hotspot", "User")
+```
+
+Comprobar que el servicio de MySQL está en marcha:
+
+```powershell
+Get-Service *mysql*
+```
+
+Si aparece `Stopped`, iniciarlo con `Start-Service <Nombre>` desde un PowerShell abierto como administrador.
+
+### 2. Clonar el repositorio
+
+```powershell
+git clone https://github.com/jhoanq591-tech/Proyecto-LogiTrack-Alex.git
+cd Proyecto-LogiTrack-Alex
+```
+
+### 3. Configurar el secreto JWT y la contraseña de MySQL
+
+Crear el archivo `.env` en la raíz del proyecto (donde está `pom.xml`; ya está en `.gitignore`):
+
+```powershell
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+Set-Content -Path .env -Value "JWT_SECRET=$([Convert]::ToBase64String($bytes))" -Encoding ascii
+```
+
+Añadir la contraseña de `root` que se eligió al instalar MySQL:
+
+```powershell
+Add-Content -Path .env -Value "DB_PASSWORD=su_clave" -Encoding ascii
+```
+
+No crear el archivo con `>`: en Windows PowerShell 5 lo guarda en UTF-16 y la aplicación no lo lee bien.
+
+### 4. Ejecutar las pruebas (opcional)
+
+```powershell
+mvn test
+```
+
+### 5. Arrancar la aplicación
+
+```powershell
+mvn spring-boot:run
+```
+
+Al arrancar se crean la base `logitrack`, las tablas y los datos de prueba. Debe aparecer `Started LogiTrackApplication`. La API queda en http://localhost:8080.
+
+### 6. Probar
+
+Igual que en macOS: Swagger en http://localhost:8080/swagger-ui.html o Postman con `docs/postman/LogiTrack.postman_collection.json`. En IntelliJ IDEA: File > Open, elegir la carpeta del proyecto, fijar Java 21 en Project Structure y ejecutar `LogiTrackApplication`.
+
+### Problemas frecuentes en Windows
+
+| Síntoma | Causa |
+|---|---|
+| `mvn` no se reconoce como comando | La carpeta `bin` de Maven no está en el `Path`, o falta reabrir PowerShell |
+| Maven usa otra versión de Java o pide `JAVA_HOME` | Definir `JAVA_HOME` con la carpeta del JDK 21 (paso 1) |
+| `Could not resolve placeholder 'JWT_SECRET'` | El `.env` no existe, está fuera de la raíz del proyecto o se creó con `>` |
+| `Access denied for user 'root'` o error de conexión a MySQL | Servicio detenido o `DB_PASSWORD` incorrecta en el `.env` |
+| `Port 8080 was already in use` | Otro programa usa el puerto: añadir `SERVER_PORT=8081` al `.env` |
+| `Unknown column` al arrancar | La base se creó con un esquema anterior: borrarla (`DROP DATABASE logitrack;` desde MySQL Workbench o `mysql.exe`) y reiniciar |
 
 ## Configuración
 
